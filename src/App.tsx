@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLenisGsap } from "./useLenisGsap";
 import {
   motion,
   AnimatePresence,
   useMotionValue,
   useSpring,
+  useScroll,
+  useTransform,
 } from "framer-motion";
 import {
   Sparkles,
@@ -27,6 +30,11 @@ import {
   Users,
   Building2,
   ExternalLink,
+  Code2,
+  Workflow,
+  Cloud,
+  Play,
+  Video,
 } from "lucide-react";
 
 // =====================================================
@@ -44,16 +52,24 @@ const META = {
   location: "Santa Cruz, CA",
 };
 
-const NAV = ["Home", "Projects", "Research", "Hackathons", "About", "Contact"];
+const NAV = [
+  "Home",
+  "Skills",
+  "Projects",
+  "Research",
+  "Hackathons",
+  "About",
+  "Contact",
+];
 
 const HERO = {
-  role: "Preet Karia · AI/ML & Robotics Engineer",
-  bio: "Robotics Engineering @ UCSC. I work on reflection-aware SLAM, design RTL AI accelerators, and build production-grade autonomous agents.",
-  tags: ["Robotics", "AI Systems", "Hardware", "Hackathons"],
+  role: "Preet Karia · Robotics & Computer Engineering · UC Santa Cruz · Class of 2027",
+  bio: "I design and build autonomous systems, perception and SLAM, and AI-driven software—from thesis and Formula-style vehicle work to production-minded prototypes under hackathon deadlines. Real-world sensing, embedded stack, and clean hardware/software interfaces.",
+  tags: ["Robotics", "AI Systems", "Perception", "Hackathons"],
   stats: [
-    { label: "Hackathon Wins", val: "3" },
-    { label: "Projects Built", val: "13+" },
-    { label: "Research Areas", val: "3" },
+    { label: "Hackathon Wins", val: "7" },
+    { label: "Projects Built", val: "15+" },
+    { label: "Research threads", val: "6" },
     { label: "Lab", val: "ASL" },
   ],
 };
@@ -94,7 +110,44 @@ type ArchiveProject = {
   details: string;
   tools: string[];
   github?: string;
+  /** MP4/WebM in `public/` e.g. `/demos/sentinel.mp4` or full URL */
+  demoVideoUrl?: string;
+  /** YouTube watch or youtu.be URL */
+  demoYoutubeUrl?: string;
+  /** Embed start time in seconds (e.g. 60 for 1:00) */
+  demoYoutubeStart?: number;
+  /** No demo block at all (no placeholder) */
+  hideDemo?: boolean;
+  devpost?: string;
 };
+
+function youtubeEmbedSrc(
+  watchOrShareUrl: string,
+  startSeconds?: number
+): string | null {
+  const u = watchOrShareUrl.trim();
+  let videoId: string | null = null;
+  const watch = u.match(/[?&]v=([\w-]{11})/);
+  const short = u.match(/youtu\.be\/([\w-]{11})/);
+  const embed = u.match(/youtube\.com\/embed\/([\w-]{11})/);
+  if (watch) videoId = watch[1];
+  else if (short) videoId = short[1];
+  else if (embed) videoId = embed[1];
+  if (!videoId) return null;
+
+  let start = startSeconds;
+  if (start == null) {
+    const t = u.match(/[?&]t=(\d+)/);
+    const s = u.match(/[?&]start=(\d+)/);
+    if (t) start = parseInt(t[1], 10);
+    else if (s) start = parseInt(s[1], 10);
+  }
+  const q = ["rel=0", "modestbranding=1"];
+  if (start != null && !Number.isNaN(start) && start > 0) {
+    q.push(`start=${Math.floor(start)}`);
+  }
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${q.join("&")}`;
+}
 
 const ARCHIVE: ArchiveProject[] = [
   {
@@ -113,6 +166,8 @@ const ARCHIVE: ArchiveProject[] = [
       "Headless browser / DOM interceptor for action gating",
     ],
     github: "https://github.com/Preet37/Sentinel",
+    demoYoutubeUrl: "https://www.youtube.com/watch?v=cKmwmj3Fqbk",
+    demoYoutubeStart: 60,
   },
   {
     id: "orderflow",
@@ -130,6 +185,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Rich metrics for slippage, inventory, and fill quality",
     ],
     github: "https://github.com/Preet37",
+    hideDemo: true,
   },
   {
     id: "tinytrainium",
@@ -147,6 +203,7 @@ const ARCHIVE: ArchiveProject[] = [
       "FPGA synthesis & timing validation",
     ],
     github: "https://github.com/Preet37",
+    hideDemo: true,
   },
   {
     id: "diffybot",
@@ -163,7 +220,7 @@ const ARCHIVE: ArchiveProject[] = [
       "C++ node for reflection-aware map updates",
       "Onboard compute for real-time SLAM experiments",
     ],
-    github: "https://github.com/Preet37",
+    github: "https://github.com/KariaP/thesis",
   },
   {
     id: "onboarly",
@@ -181,6 +238,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Integrations for tracking completion and feedback",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://youtu.be/ufnTHSQetfM",
   },
   {
     id: "autoops",
@@ -215,6 +273,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Constraint-based time-block generator",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://youtu.be/eg4JF8jpals",
   },
   {
     id: "iris",
@@ -232,6 +291,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Low-latency UI for quick queries",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://www.youtube.com/watch?v=hzFLwks1W-c",
   },
   {
     id: "cleandata",
@@ -249,6 +309,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Caching layer for repeated datasets",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://www.youtube.com/watch?v=ltmaAsTmePU",
   },
   {
     id: "seed-drones",
@@ -266,6 +327,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Mission planner UI for deployment",
     ],
     github: "https://github.com/Preet37",
+    hideDemo: true,
   },
   {
     id: "waste-sorter",
@@ -283,6 +345,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Mechanical design for bin routing",
     ],
     github: "https://github.com/Preet37",
+    demoVideoUrl: "/demos/WasteSorterDemo.mp4",
   },
   {
     id: "ai-meal-planner",
@@ -300,6 +363,7 @@ const ARCHIVE: ArchiveProject[] = [
       "Export to shopping lists and schedules",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://www.youtube.com/watch?v=Mf4qdz7oZWY",
   },
   {
     id: "learnify",
@@ -317,6 +381,24 @@ const ARCHIVE: ArchiveProject[] = [
       "Question bank and quiz generator",
     ],
     github: "https://github.com/Preet37",
+    demoYoutubeUrl: "https://www.youtube.com/watch?v=TN8nsdo0xpc",
+  },
+  {
+    id: "loomin",
+    name: "Loomin",
+    subtitle: "Notes & lectures → live 3D physics simulations",
+    tech: ["TYPESCRIPT", "PHYSICS", "3D", "NVIDIA"],
+    summary:
+      "Turns notes and lecture cues into runnable 3D physics scenes so abstract concepts feel tangible.",
+    details:
+      "Hackathon-style build: ingest content, map entities and constraints, and drive a browser sandbox for interactive demos. Public sandbox: LoominPhysicsSandbox.",
+    tools: [
+      "TypeScript simulation / physics-facing core",
+      "3D sandbox UI for classroom-ready demos",
+      "Pipelines from notes → scene descriptions",
+    ],
+    github: "https://github.com/Preet37/LoominPhysicsSandbox",
+    demoYoutubeUrl: "https://youtu.be/AY4Nv5VB1qM",
   },
 ];
 
@@ -324,18 +406,29 @@ const HACKS = {
   wins: [
     {
       event: "AGI Hackathon",
-      project: "Sentinel — AI Agent Safety OS with Sentry & Telnyx",
+      project: "Sentinel — agent safety & voice-gated approvals",
       year: "2025",
     },
     {
       event: "CalHacks",
-      project: "Onboarly — AI-powered employee onboarding platform",
+      project: "Onboardly — AI onboarding & realtime coaching",
       year: "2025",
     },
     {
       event: "ACM Hackathon",
-      project: "Learnify — Smart study companion with spaced repetition",
+      project: "Learnify — notes → flashcards, quizzes, study plans",
       year: "2025",
+    },
+    {
+      event: "NVIDIA hackathon",
+      project: "Loomin — notes & lectures → live 3D physics simulations",
+      year: "2025",
+    },
+    {
+      event: "Additional wins",
+      project:
+        "Three more first-place / winner-tier finishes (2024–2026) — full events on Devpost.",
+      year: "—",
     },
   ],
   participated: ["HackMIT", "AWS Bedrock Hackathon", "YC Agent Jam", "NexHacks"],
@@ -345,30 +438,47 @@ const RESEARCH = {
   lab: "UCSC Computational Robotics Lab (Autonomous Systems Lab)",
   topics: [
     {
-      title: "Reflection-Aware SLAM",
-      body: "Developing novel SLAM algorithms that use depth + IR sensor fusion from Intel RealSense cameras to detect and compensate for reflective surfaces. This approach significantly improves mapping accuracy in environments with glass, mirrors, and polished floors.",
+      title: "Graph SLAM & DiffyBot (senior thesis)",
+      body: "Graph SLAM for a differential-drive robot with RealSense depth + IR at ASL. Thesis workspace: KariaP/thesis (UCSC GitLab / GitHub). Focus on maps and navigation that survive real floors and real reflectors—not toy sims.",
     },
     {
-      title: "Robot Calibration & Manipulation",
-      body: "Working with Baxter and Sawyer collaborative robots on kinematic calibration and manipulation tasks. Implementing real-time control systems for precise object manipulation in unstructured environments.",
+      title: "Reflection-aware perception & mapping",
+      body: "Depth + IR fusion to detect and compensate for glass, mirrors, and polished surfaces so obstacle and map data stay trustworthy.",
+    },
+    {
+      title: "LLM agents, guardrails & observable autonomy",
+      body: "Production-minded stacks: block risky tool calls, add human approvals, wire telemetry—patterns proven from 24-hour builds to longer-running products.",
+    },
+    {
+      title: "Embedded, FPGA & sensing",
+      body: "C/C++, Verilog/RTL, ROS 2, CUDA, and OpenCV-facing work—bridging mechanical intent with firmware and software that ship.",
+    },
+    {
+      title: "Formula Slug (FSAE Electric)",
+      body: "Ergonomics and depth estimation toward autonomous cone detection — formulaslug.com (org repos may be private).",
+    },
+    {
+      title: "Community",
+      body: "Organizing NVIDIA Hackathon @ UCSC (May 2026, on campus). More lab coursework on UCSC GitLab where CruzID may be required.",
     },
   ],
-  stack: "SLAM, RealSense D435i, ROS, C++, Python, Point Clouds, Sensor Fusion",
+  stack:
+    "C++, Python, ROS 2, RealSense D435i, PyTorch, OpenCV, CUDA, Verilog, Git, Linux, Docker, SolidWorks, point clouds, sensor fusion",
 };
 
 const ABOUT = {
   name: "Preet Karia",
-  subtitle: "Robotics Engineering @ UC Santa Cruz",
-  t1: "I'm a founder-engineer building at the intersection of robotics and artificial intelligence. Currently pursuing Robotics Engineering at UC Santa Cruz, where I research reflection-aware SLAM and robot manipulation.",
-  t2: "My work spans from hardware (Verilog RTL accelerators, depth sensors) to production LLM agents. I've won hackathons at AGI, CalHacks, and ACM, shipping production-grade applications in 24–48 hours.",
-  t3: "I believe the most interesting problems sit at the boundaries between disciplines — where hardware meets AI, and where research meets rapid prototyping.",
+  subtitle: "Robotics & Computer Engineering · UC Santa Cruz · Class of 2027",
+  t1: "Founder-engineer at the intersection of robotics and AI: autonomous systems, perception, SLAM, and LLM-driven software—with clean interfaces between hardware and software.",
+  t2: "Reach-for tools: C++, Python, C, Verilog, TypeScript/JavaScript; ROS 2, PyTorch, OpenCV, CUDA; Git, Linux, Docker, SolidWorks. Seven hackathon wins (summary on this site; deeper write-ups on Devpost).",
+  t3: "Outside the lab: 3D printing, tennis, field-ready robots. Software portfolio: preetkaria.vercel.app · hardware: preetkariaportfolio.vercel.app. “The best way to predict the future is to build it.”",
 };
 
 const CONTACT = {
   headline: "Let's build something ambitious.",
   text: "Always interested in challenging problems at the intersection of robotics and AI. Open to research collaborations, hackathons, and full-time opportunities.",
   links: [
-    { label: "Email Me", icon: Mail, href: "mailto:preet.karia.37@gmail.com" },
+    { label: "Email Me", icon: Mail, href: "mailto:preetkaria37@gmail.com" },
     {
       label: "LinkedIn",
       icon: Linkedin,
@@ -385,7 +495,7 @@ const CONTACT = {
       href: "https://devpost.com/preetkaria37",
     },
   ],
-  footer: "© 2025 Preet Karia. Built with React, Tailwind, and Motion.",
+  footer: "© 2026 Preet Karia. Built with React, Tailwind, and Motion.",
   system: "Actively building in robotics & AI.",
 };
 
@@ -393,14 +503,21 @@ const CONTACT = {
 const TECH_STACK = [
   "Python",
   "C++",
+  "C",
   "FastAPI",
   "React",
   "TypeScript",
   "ROS 2",
   "RealSense",
   "SLAM",
+  "OpenCV",
+  "CUDA",
+  "PyTorch",
   "Verilog",
   "FPGA",
+  "Docker",
+  "Linux",
+  "SolidWorks",
   "AWS",
   "Bedrock",
   "LLMs",
@@ -409,6 +526,252 @@ const TECH_STACK = [
   "Telnyx",
   "Sentry",
 ];
+
+type SkillRow = { name: string; level: number };
+type SkillGroup = {
+  title: string;
+  blurb: string;
+  icon: React.ElementType;
+  gradient: string;
+  skills: SkillRow[];
+};
+
+const SKILL_GROUPS: SkillGroup[] = [
+  {
+    title: "Languages & systems",
+    blurb: "From RTL and embedded limits to typed application code.",
+    icon: Code2,
+    gradient: "from-sky-500 to-cyan-400",
+    skills: [
+      { name: "C++", level: 94 },
+      { name: "Python", level: 96 },
+      { name: "TypeScript", level: 90 },
+      { name: "C", level: 82 },
+      { name: "Verilog", level: 88 },
+    ],
+  },
+  {
+    title: "Robotics & perception",
+    blurb: "Sensors, maps, and stacks that behave outside the sim.",
+    icon: Workflow,
+    gradient: "from-fuchsia-500 to-pink-400",
+    skills: [
+      { name: "ROS 2", level: 92 },
+      { name: "SLAM / mapping", level: 88 },
+      { name: "RealSense / CV pipelines", level: 86 },
+      { name: "Embedded bring-up", level: 84 },
+    ],
+  },
+  {
+    title: "AI & agents",
+    blurb: "Guardrailed autonomy, APIs, and fast iteration loops.",
+    icon: BrainCircuit,
+    gradient: "from-violet-500 to-fuchsia-400",
+    skills: [
+      { name: "LLM orchestration", level: 90 },
+      { name: "FastAPI / service design", level: 92 },
+      { name: "Agent safety patterns", level: 88 },
+    ],
+  },
+  {
+    title: "Cloud & reliability",
+    blurb: "AWS primitives, data, and production observability.",
+    icon: Cloud,
+    gradient: "from-amber-500 to-orange-400",
+    skills: [
+      { name: "AWS (Bedrock, Lambda)", level: 86 },
+      { name: "Postgres / data modeling", level: 84 },
+      { name: "Sentry / ops visibility", level: 88 },
+    ],
+  },
+];
+
+const SKILL_ORBIT = [
+  "OpenCV",
+  "CUDA",
+  "Docker",
+  "Git",
+  "Linux",
+  "SolidWorks",
+  "PyTorch",
+  "Point clouds",
+  "Convex",
+  "Telnyx",
+  "WebGPU",
+  "CI/CD",
+];
+
+// ====== Scroll & motion primitives ======
+
+function ScrollProgressBar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  return (
+    <motion.div
+      className="fixed left-0 right-0 top-0 z-[100] h-1 origin-left bg-gradient-to-r from-sky-400 via-fuchsia-500 to-cyan-400 shadow-[0_0_20px_rgba(56,189,248,0.5)]"
+      style={{ scaleX }}
+    />
+  );
+}
+
+function Reveal({
+  children,
+  className,
+  delay = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-10% 0px -10% 0px" }}
+      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function SkillMeter({ name, value }: { name: string; value: number }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+        <span>{name}</span>
+        <span className="tabular-nums text-slate-400">{value}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-200/90">
+        <motion.div
+          className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-fuchsia-500 shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+          initial={{ width: 0, opacity: 0.6 }}
+          whileInView={{ width: `${value}%`, opacity: 1 }}
+          viewport={{ once: true, margin: "-8% 0px" }}
+          transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SkillsSection() {
+  return (
+    <section
+      id="skills"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-16"
+    >
+      <Reveal>
+        <div className="mb-10 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-slate-200">
+              <Cpu className="h-4 w-4 text-cyan-300" />
+              <span className="text-xs uppercase tracking-[0.28em] text-slate-300/90">
+                Skills & craft
+              </span>
+            </div>
+            <h2 className="gsap-skills-headline text-3xl font-bold tracking-tight text-white md:text-4xl">
+              Tools I ship with
+            </h2>
+            <p className="mt-2 max-w-xl text-sm text-slate-300/90 md:text-base">
+              Depth across autonomy, ML, hardware description, and production
+              backends — tuned for real robots, real latency, and real users.
+            </p>
+          </div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="hidden rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs text-slate-200/90 backdrop-blur-xl md:block"
+          >
+            <div className="flex items-center gap-2 font-medium text-white">
+              <Play className="h-4 w-4 text-fuchsia-300" />
+              Meters animate on scroll — swap numbers anytime.
+            </div>
+          </motion.div>
+        </div>
+      </Reveal>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {SKILL_GROUPS.map((g, i) => {
+          const Icon = g.icon;
+          return (
+            <Reveal key={g.title} delay={i * 0.05}>
+              <motion.div
+                whileHover={{ y: -6, transition: { duration: 0.25 } }}
+                className="group relative h-full overflow-hidden rounded-[28px] border border-white/55 bg-white/16 p-6 text-slate-900 shadow-[0_20px_70px_rgba(15,23,42,0.55)] backdrop-blur-2xl"
+              >
+                <div
+                  className={`pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gradient-to-br ${g.gradient} opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-40`}
+                />
+                <div className="relative flex gap-4">
+                  <div
+                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${g.gradient} text-white shadow-lg`}
+                  >
+                    <Icon className="h-7 w-7" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900">
+                        {g.title}
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-700">{g.blurb}</p>
+                    </div>
+                    <div className="space-y-3.5">
+                      {g.skills.map((s) => (
+                        <SkillMeter key={s.name} name={s.name} value={s.level} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </Reveal>
+          );
+        })}
+      </div>
+
+      <Reveal delay={0.12}>
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.55 }}
+          className="mt-8 rounded-[28px] border border-white/50 bg-gradient-to-br from-slate-900/90 via-slate-950/95 to-slate-900/90 p-6 text-slate-100 shadow-[0_24px_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl"
+        >
+          <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+            <Stars className="h-4 w-4 text-amber-300" />
+            Also fluent
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {SKILL_ORBIT.map((tag, idx) => (
+              <motion.span
+                key={tag}
+                initial={{ opacity: 0, y: 14, filter: "blur(4px)" }}
+                whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                viewport={{ once: true, margin: "-5% 0px" }}
+                transition={{
+                  delay: 0.03 * idx,
+                  duration: 0.45,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-100 shadow-inner shadow-white/5"
+              >
+                {tag}
+              </motion.span>
+            ))}
+          </div>
+        </motion.div>
+      </Reveal>
+    </section>
+  );
+}
 
 // ====== Visual FX (background blobs, particles, cursor glow) ======
 
@@ -609,8 +972,10 @@ function NeonButton({
 function AchievementsBar() {
   const items = [
     { icon: Trophy, label: "AGI Hackathon", value: "Sentinel" },
-    { icon: Trophy, label: "CalHacks", value: "Onboarly" },
-    { icon: Trophy, label: "ACM Hackathon", value: "Learnify" },
+    { icon: Trophy, label: "CalHacks", value: "Onboardly" },
+    { icon: Trophy, label: "ACM", value: "Learnify" },
+    { icon: Trophy, label: "NVIDIA", value: "Loomin" },
+    { icon: Trophy, label: "Hack wins", value: "7 total" },
     { icon: Building2, label: "Lab", value: "ASL" },
   ];
 
@@ -622,7 +987,7 @@ function AchievementsBar() {
         <span className="h-2.5 w-2.5 rounded-full bg-green-400/80" />
         <span className="ml-2 font-medium">Achievements</span>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-6">
         {items.map(({ icon: Icon, label, value }, i) => (
           <div
             key={i}
@@ -646,22 +1011,22 @@ function AchievementsBar() {
 
 function StatusBar() {
   return (
-    <div className="relative z-20 mx-auto max-w-6xl px-6">
+    <Reveal className="relative z-20 mx-auto max-w-6xl px-6">
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/20 px-4 py-2 text-xs font-medium text-slate-800 backdrop-blur-2xl shadow-sm shadow-slate-900/10">
           <Award className="h-3.5 w-3.5 text-amber-500" />
-          Hackathon Wins: 3
+          Hackathon Wins: 7
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/20 px-4 py-2 text-xs font-medium text-slate-800 backdrop-blur-2xl shadow-sm shadow-slate-900/10">
           <Layers className="h-3.5 w-3.5 text-fuchsia-500" />
-          Projects Built: 13+
+          Projects Built: 15+
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/20 px-4 py-2 text-xs font-medium text-slate-800 backdrop-blur-2xl shadow-sm shadow-slate-900/10">
           <MapPin className="h-3.5 w-3.5 text-sky-500" />
           {META.location}
         </div>
       </div>
-    </div>
+    </Reveal>
   );
 }
 
@@ -670,7 +1035,7 @@ function TechMarquee() {
   const items = [...TECH_STACK, ...TECH_STACK];
 
   return (
-    <div className="relative z-20 mx-auto max-w-6xl px-6 pb-4">
+    <div className="gsap-tech-marquee relative z-20 mx-auto max-w-6xl px-6 pb-4">
       <div className="overflow-hidden rounded-3xl border border-white/60 bg-white/14 backdrop-blur-2xl shadow-[0_16px_40px_rgba(15,23,42,0.45)]">
         <motion.div
           className="flex gap-4 py-3"
@@ -841,8 +1206,8 @@ function GithubActivityCard() {
 
 function Nav() {
   return (
-    <header className="relative z-20">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <div className="flex items-center gap-2">
           <motion.div
             initial={{ rotate: -12, scale: 0.8 }}
@@ -995,6 +1360,16 @@ function HeroRig() {
 }
 
 function Hero() {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const yText = useTransform(scrollYProgress, [0, 1], [0, 72]);
+  const yVisual = useTransform(scrollYProgress, [0, 1], [0, 120]);
+  const fadeHero = useTransform(scrollYProgress, [0, 0.65], [1, 0.2]);
+  const scaleHero = useTransform(scrollYProgress, [0, 0.55], [1, 0.97]);
+
   const HEADLINE_WORDS = ["agentic", "embedded", "robotic"];
   const BUTTON_WORDS = [
     "robots",
@@ -1023,11 +1398,15 @@ function Hero() {
 
   return (
     <section
+      ref={sectionRef}
       id="home"
-      className="relative z-20 mx-auto max-w-6xl px-6 pt-6 pb-10"
+      className="relative z-20 mx-auto flex min-h-[88vh] max-w-6xl scroll-mt-28 flex-col justify-center px-6 pb-12 pt-8"
     >
       <div className="grid items-center gap-10 md:grid-cols-2">
-        <div className="space-y-6">
+        <motion.div
+          style={{ y: yText, opacity: fadeHero, scale: scaleHero }}
+          className="space-y-6"
+        >
           <div className="text-sm font-medium text-slate-50/90">
             {HERO.role}
           </div>
@@ -1111,8 +1490,13 @@ function Hero() {
               <span>{"}"}</span>
             </button>
           </div>
-        </div>
-        <HeroRig />
+        </motion.div>
+        <motion.div
+          style={{ y: yVisual, opacity: fadeHero }}
+          className="relative"
+        >
+          <HeroRig />
+        </motion.div>
       </div>
     </section>
   );
@@ -1122,51 +1506,49 @@ function FeaturedProjects() {
   return (
     <section
       id="projects"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.4 }}
-        className="mb-6 flex items-center gap-2 text-slate-100"
-      >
-        <Stars className="h-4 w-4" />
-        <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
-          Featured Projects
-        </span>
-      </motion.div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <Reveal>
+        <div className="mb-8 flex items-center gap-2 text-slate-100">
+          <Stars className="h-4 w-4" />
+          <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
+            Featured Projects
+          </span>
+        </div>
+      </Reveal>
+      <div className="gsap-featured-grid grid gap-6 md:grid-cols-2">
         {FEATURED.map((p, idx) => (
-          <TiltCard key={idx}>
-            <div className="flex items-start gap-4">
-              <motion.div
-                animate={{ y: [0, -4, 0] }}
-                transition={{
-                  repeat: Infinity,
-                  duration: 3 + idx,
-                  ease: "easeInOut",
-                }}
-                className="grid h-10 w-10 place-items-center rounded-xl border border-white/70 bg-white/65 text-slate-900 shadow-sm"
-              >
-                {p.icon}
-              </motion.div>
-              <div>
-                <h3 className="text-lg font-semibold">{p.title}</h3>
-                <p className="mt-1 text-sm text-slate-700">{p.desc}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {p.tags.map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
-                    >
-                      {t}
-                    </span>
-                  ))}
+          <div key={p.title} className="gsap-tilt-target">
+            <TiltCard>
+              <div className="flex items-start gap-4">
+                <motion.div
+                  animate={{ y: [0, -4, 0] }}
+                  transition={{
+                    repeat: Infinity,
+                    duration: 3 + idx,
+                    ease: "easeInOut",
+                  }}
+                  className="grid h-10 w-10 place-items-center rounded-xl border border-white/70 bg-white/65 text-slate-900 shadow-sm"
+                >
+                  {p.icon}
+                </motion.div>
+                <div>
+                  <h3 className="text-lg font-semibold">{p.title}</h3>
+                  <p className="mt-1 text-sm text-slate-700">{p.desc}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {p.tags.map((t) => (
+                      <span
+                        key={t}
+                        className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          </TiltCard>
+            </TiltCard>
+          </div>
         ))}
       </div>
     </section>
@@ -1190,10 +1572,24 @@ function ProjectModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  const ytRaw = project.demoYoutubeUrl?.trim();
+  const embedSrc =
+    ytRaw && ytRaw.length > 0
+      ? youtubeEmbedSrc(ytRaw, project.demoYoutubeStart)
+      : null;
+  const fileDemo = project.demoVideoUrl?.trim();
+
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-2xl"
+        className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-2xl"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -1205,21 +1601,23 @@ function ProjectModal({
           animate={{ y: 0, opacity: 1, scale: 1 }}
           exit={{ y: 20, opacity: 0, scale: 0.96 }}
           transition={{ type: "spring", stiffness: 180, damping: 18 }}
-          className="relative mx-4 max-h-[80vh] w-full max-w-2xl overflow-hidden rounded-[32px] border border-white/60 bg-slate-900/90 p-6 text-slate-50 backdrop-blur-3xl shadow-[0_24px_80px_rgba(15,23,42,0.9)]"
+          data-lenis-prevent
+          className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-[32px] border border-white/60 bg-slate-900/95 p-6 text-slate-50 shadow-[0_24px_80px_rgba(15,23,42,0.9)] backdrop-blur-3xl"
         >
           <button
+            type="button"
             onClick={onClose}
-            className="absolute right-4 top-4 rounded-full border border-white/70 bg-slate-800/80 px-2.5 py-1 text-[11px] font-medium text-slate-50 shadow-sm hover:border-sky-300/80"
+            className="absolute right-4 top-4 z-10 rounded-full border border-white/70 bg-slate-800/80 px-2.5 py-1 text-[11px] font-medium text-slate-50 shadow-sm hover:border-sky-300/80"
           >
             Close
           </button>
           <div className="mb-4 flex items-center gap-2">
             <Layers className="h-4 w-4 text-slate-200" />
             <span className="text-[11px] uppercase tracking-[0.25em] text-slate-300">
-              Project Detail
+              Project detail
             </span>
           </div>
-          <h3 className="text-xl font-semibold text-slate-50">
+          <h3 className="pr-16 text-xl font-semibold text-slate-50">
             {project.name}
           </h3>
           <p className="text-sm text-slate-300">{project.subtitle}</p>
@@ -1227,12 +1625,56 @@ function ProjectModal({
             {project.tech.map((t) => (
               <span
                 key={t}
-                className="rounded-full bg-white px-2.5 py-0.5 shadow border border-slate-200"
+                className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 shadow"
               >
                 {t}
               </span>
             ))}
           </div>
+
+          {!project.hideDemo && (
+            <div className="mt-5 overflow-hidden rounded-2xl border border-white/15 bg-slate-950/80 ring-1 ring-white/10">
+              {embedSrc ? (
+                <div className="aspect-video w-full bg-black">
+                  <iframe
+                    title={`${project.name} demo`}
+                    src={embedSrc}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              ) : fileDemo ? (
+                <video
+                  src={fileDemo}
+                  controls
+                  playsInline
+                  className="aspect-video w-full bg-black object-contain"
+                  preload="metadata"
+                />
+              ) : (
+                <div className="flex aspect-video flex-col items-center justify-center gap-2 px-6 py-8 text-center">
+                  <Video className="h-11 w-11 text-slate-500" />
+                  <p className="max-w-sm text-sm text-slate-400">
+                    Add a demo: set{" "}
+                    <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-sky-300">
+                      demoYoutubeUrl
+                    </code>{" "}
+                    or{" "}
+                    <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-sky-300">
+                      demoVideoUrl
+                    </code>{" "}
+                    on this project in{" "}
+                    <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-sky-300">
+                      App.tsx
+                    </code>
+                    .
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-4 space-y-3 text-sm text-slate-100">
             <p className="font-medium">{project.summary}</p>
             <p className="text-slate-200">{project.details}</p>
@@ -1248,13 +1690,30 @@ function ProjectModal({
               </ul>
             </div>
           </div>
-          {project.github && (
-            <div className="mt-5">
+          <div className="mt-6 flex flex-wrap gap-3">
+            {project.github && (
               <NeonButton icon={Github} href={project.github}>
-                View on GitHub
+                GitHub
               </NeonButton>
-            </div>
-          )}
+            )}
+            {project.devpost && (
+              <a
+                href={project.devpost}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex"
+              >
+                <motion.span
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/40 bg-white/10 px-5 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-xl hover:border-fuchsia-400/70 hover:shadow-[0_0_40px_rgba(232,121,249,0.35)]"
+                >
+                  <Trophy className="h-5 w-5 text-amber-300" />
+                  Devpost
+                </motion.span>
+              </a>
+            )}
+          </div>
         </motion.div>
       </motion.div>
     </AnimatePresence>
@@ -1269,19 +1728,24 @@ function Archive() {
     (p.name + p.subtitle + p.tech.join(" "))
       .toLowerCase()
       .includes(query.toLowerCase())
+  ).sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
   );
 
   return (
     <section
-      id="experience"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      id="archive"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <div className="mb-4 text-center text-slate-100">
-        <h2 className="text-xl font-semibold">All Projects</h2>
-        <p className="text-sm text-slate-200/80">
-          A complete archive of research, hackathons, and engineering builds.
-        </p>
-      </div>
+      <Reveal>
+        <div className="mb-6 text-center text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight">All projects</h2>
+          <p className="mt-1 text-sm text-slate-200/85">
+            Research, hackathons, and builds — open a row for write-up, optional
+            YouTube demo, and GitHub / Devpost.
+          </p>
+        </div>
+      </Reveal>
       <div className="rounded-[32px] border border-white/60 bg-white/20 p-4 text-slate-900 shadow-[0_18px_60px_rgba(15,23,42,0.8)] backdrop-blur-3xl md:p-6">
         <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2 text-slate-600">
@@ -1303,12 +1767,13 @@ function Archive() {
               key={p.id}
               type="button"
               onClick={() => setActive(p)}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 28 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, margin: "-8% 0px -8% 0px", amount: 0.2 }}
               transition={{
-                duration: 0.25,
-                delay: i * 0.02,
+                duration: 0.45,
+                delay: Math.min(i * 0.04, 0.5),
+                ease: [0.16, 1, 0.3, 1],
               }}
               className="flex w-full flex-col justify-between rounded-2xl border border-slate-200/85 bg-slate-50/80 p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-300/90 hover:bg-white/95 hover:shadow-[0_0_50px_rgba(56,189,248,0.5)] md:flex-row md:items-center"
             >
@@ -1350,38 +1815,41 @@ function ResearchSection() {
   return (
     <section
       id="research"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <div className="mb-4 flex items-center gap-2 text-slate-100">
-        <BrainCircuit className="h-4 w-4" />
-        <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
-          Research
-        </span>
-      </div>
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="md:col-span-1 rounded-3xl border border-white/60 bg-white/75 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)]">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Lab
-          </div>
-          <div className="text-sm font-semibold text-slate-900">
-            {RESEARCH.lab}
-          </div>
-          <div className="mt-4 text-xs text-slate-700">
-            Stack: {RESEARCH.stack}
-          </div>
+      <Reveal>
+        <div className="mb-6 flex items-center gap-2 text-slate-100">
+          <BrainCircuit className="h-4 w-4" />
+          <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
+            Research
+          </span>
         </div>
-        <div className="md:col-span-2 space-y-4">
-          {RESEARCH.topics.map((t) => (
-            <div
-              key={t.title}
-              className="rounded-3xl border border-white/60 bg-white/85 p-5 text-sm text-slate-900 backdrop-blur-2xl shadow-[0_16px_50px_rgba(15,23,42,0.8)]"
-            >
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600">
-                <CircleCheck className="h-3.5 w-3.5 text-emerald-500" />
-                {t.title}
-              </div>
-              <p className="text-slate-800">{t.body}</p>
+      </Reveal>
+      <div className="grid gap-6 md:grid-cols-3">
+        <Reveal delay={0.05}>
+          <div className="h-full rounded-3xl border border-white/60 bg-white/75 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)] md:col-span-1">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
+              Lab
             </div>
+            <div className="text-sm font-semibold text-slate-900">
+              {RESEARCH.lab}
+            </div>
+            <div className="mt-4 text-xs text-slate-700">
+              Stack: {RESEARCH.stack}
+            </div>
+          </div>
+        </Reveal>
+        <div className="space-y-4 md:col-span-2">
+          {RESEARCH.topics.map((t, i) => (
+            <Reveal key={t.title} delay={0.08 + i * 0.06}>
+              <div className="rounded-3xl border border-white/60 bg-white/85 p-5 text-sm text-slate-900 backdrop-blur-2xl shadow-[0_16px_50px_rgba(15,23,42,0.8)]">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600">
+                  <CircleCheck className="h-3.5 w-3.5 text-emerald-500" />
+                  {t.title}
+                </div>
+                <p className="text-slate-800">{t.body}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -1393,50 +1861,56 @@ function HackathonsSection() {
   return (
     <section
       id="hackathons"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <div className="mb-4 flex items-center gap-2 text-slate-100">
-        <Trophy className="h-4 w-4" />
-        <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
-          Hackathons
-        </span>
-      </div>
+      <Reveal>
+        <div className="mb-6 flex items-center gap-2 text-slate-100">
+          <Trophy className="h-4 w-4" />
+          <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
+            Hackathons
+          </span>
+        </div>
+      </Reveal>
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-3xl border border-white/60 bg-white/80 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)]">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-600">
-            Wins
+        <Reveal delay={0.05}>
+          <div className="h-full rounded-3xl border border-white/60 bg-white/80 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)]">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-600">
+              Wins
+            </div>
+            <ul className="space-y-2 text-sm">
+              {HACKS.wins.map((w) => (
+                <li key={w.event} className="flex flex-col">
+                  <span className="font-semibold text-slate-900">
+                    {w.event} · {w.year}
+                  </span>
+                  <span className="text-slate-700">{w.project}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="space-y-2 text-sm">
-            {HACKS.wins.map((w) => (
-              <li key={w.event} className="flex flex-col">
-                <span className="font-semibold text-slate-900">
-                  {w.event} · {w.year}
+        </Reveal>
+        <Reveal delay={0.1}>
+          <div className="h-full rounded-3xl border border-white/60 bg-white/80 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)]">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-600">
+              Also built at
+            </div>
+            <div className="flex flex-wrap gap-2 text-sm">
+              {HACKS.participated.map((h) => (
+                <span
+                  key={h}
+                  className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800"
+                >
+                  {h}
                 </span>
-                <span className="text-slate-700">{w.project}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-3xl border border-white/60 bg-white/80 p-5 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.8)]">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-slate-600">
-            Also built at
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-700">
+              I treat hackathons like live-fire product sprints: ship something
+              ambitious in 24–48 hours, validate, then decide whether it should
+              live on as a real product or research direction.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            {HACKS.participated.map((h) => (
-              <span
-                key={h}
-                className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800"
-              >
-                {h}
-              </span>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-slate-700">
-            I treat hackathons like live-fire product sprints: ship something
-            ambitious in 24–48 hours, validate, then decide whether it should
-            live on as a real product or research direction.
-          </p>
-        </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -1446,25 +1920,29 @@ function AboutSection() {
   return (
     <section
       id="about"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <div className="mb-4 flex items-center gap-2 text-slate-100">
-        <Users className="h-4 w-4" />
-        <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
-          About
-        </span>
-      </div>
-      <div className="rounded-3xl border border-white/70 bg-white/80 p-6 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.7)]">
-        <h2 className="text-lg font-semibold text-slate-900">
-          {ABOUT.name}
-        </h2>
-        <p className="text-sm text-slate-600">{ABOUT.subtitle}</p>
-        <div className="mt-4 space-y-3 text-sm text-slate-800">
-          <p>{ABOUT.t1}</p>
-          <p>{ABOUT.t2}</p>
-          <p>{ABOUT.t3}</p>
+      <Reveal>
+        <div className="mb-6 flex items-center gap-2 text-slate-100">
+          <Users className="h-4 w-4" />
+          <span className="text-xs uppercase tracking-[0.25em] text-slate-200/80">
+            About
+          </span>
         </div>
-      </div>
+      </Reveal>
+      <Reveal delay={0.06}>
+        <div className="rounded-3xl border border-white/70 bg-white/80 p-6 text-slate-900 backdrop-blur-2xl shadow-[0_18px_60px_rgba(15,23,42,0.7)]">
+          <h2 className="text-lg font-semibold text-slate-900">
+            {ABOUT.name}
+          </h2>
+          <p className="text-sm text-slate-600">{ABOUT.subtitle}</p>
+          <div className="mt-4 space-y-3 text-sm text-slate-800">
+            <p>{ABOUT.t1}</p>
+            <p>{ABOUT.t2}</p>
+            <p>{ABOUT.t3}</p>
+          </div>
+        </div>
+      </Reveal>
     </section>
   );
 }
@@ -1473,52 +1951,83 @@ function ContactSection() {
   return (
     <section
       id="contact"
-      className="relative z-20 mx-auto max-w-6xl px-6 py-10"
+      className="relative z-20 mx-auto max-w-6xl scroll-mt-28 px-6 py-14"
     >
-      <div className="rounded-[32px] border border-white/70 bg-white/85 p-6 text-slate-900 backdrop-blur-2xl shadow-[0_24px_80px_rgba(15,23,42,0.9)]">
-        <div className="mb-4 flex items-center gap-2 text-slate-700">
-          <Mail className="h-4 w-4" />
-          <span className="text-xs uppercase tracking-[0.25em] text-slate-600">
-            Contact
-          </span>
-        </div>
-        <h2 className="text-xl font-semibold text-slate-900">
-          {CONTACT.headline}
-        </h2>
-        <p className="mt-1 text-sm text-slate-800">{CONTACT.text}</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          {CONTACT.links.map((link) => {
-            const Icon = link.icon;
-            return (
+      <Reveal>
+        <div className="rounded-[32px] border border-white/70 bg-white/85 p-6 text-slate-900 backdrop-blur-2xl shadow-[0_24px_80px_rgba(15,23,42,0.9)]">
+          <div className="mb-4 flex items-center gap-2 text-slate-700">
+            <Mail className="h-4 w-4" />
+            <span className="text-xs uppercase tracking-[0.25em] text-slate-600">
+              Contact
+            </span>
+          </div>
+          <h2 className="text-xl font-semibold text-slate-900">
+            {CONTACT.headline}
+          </h2>
+          <p className="mt-1 text-sm text-slate-800">{CONTACT.text}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {CONTACT.links.map((link) => {
+              const Icon = link.icon;
+              return (
+                <motion.a
+                  key={link.label}
+                  href={link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur-xl hover:border-sky-300/80 hover:shadow-[0_0_40px_rgba(56,189,248,0.55)]"
+                >
+                  <Icon className="h-4 w-4" />
+                  {link.label}
+                </motion.a>
+              );
+            })}
+          </div>
+          <div className="mt-6 flex flex-col gap-3 border-t border-slate-200/80 pt-5 text-[11px] text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{CONTACT.system}</span>
+              <span>{CONTACT.footer}</span>
+            </div>
+            <p className="text-[10px] leading-relaxed text-slate-500">
+              Smooth scroll:{" "}
               <a
-                key={link.label}
-                href={link.href}
+                href="https://github.com/darkroomengineering/lenis"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-900 shadow-sm backdrop-blur-xl hover:border-sky-300/80 hover:shadow-[0_0_40px_rgba(56,189,248,0.55)]"
+                className="text-sky-700 underline decoration-sky-300/60 underline-offset-2 hover:text-sky-900"
               >
-                <Icon className="h-4 w-4" />
-                {link.label}
+                Lenis
               </a>
-            );
-          })}
+              . Scroll-driven motion: GSAP ScrollTrigger. Energy similar to{" "}
+              <a
+                href="https://github.com/Naresh-Khatri/3d-portfolio"
+                target="_blank"
+                rel="noreferrer"
+                className="text-sky-700 underline decoration-sky-300/60 underline-offset-2 hover:text-sky-900"
+              >
+                Naresh-Khatri/3d-portfolio
+              </a>{" "}
+              (MIT — credited; not a fork). Other portfolio templates may carry
+              stricter licenses; build your own visuals on top of this stack.
+            </p>
+          </div>
         </div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
-          <span>{CONTACT.system}</span>
-          <span>{CONTACT.footer}</span>
-        </div>
-      </div>
+      </Reveal>
     </section>
   );
 }
 
 export default function App() {
+  useLenisGsap();
+
   useEffect(() => {
     document.title = META.title;
   }, []);
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-50">
+      <ScrollProgressBar />
       <BackgroundBlobs />
       <ParticleField />
       <CursorGlow />
@@ -1528,6 +2037,7 @@ export default function App() {
           <Hero />
           <StatusBar />
           <TechMarquee />
+          <SkillsSection />
           <FeaturedProjects />
           <Archive />
           <ResearchSection />

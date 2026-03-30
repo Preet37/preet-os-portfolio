@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lenis: avoid fighting native smooth-scroll */
+html.lenis {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
 html,
 body {
   margin: 0;
